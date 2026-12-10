@@ -127,6 +127,15 @@ OTHER_REQUEST = _words(
     r"wrong\s+address", r"invoice", r"bill", r"gst", r"discount", r"coupon", r"badal\w*", r"complain\w*",
 )
 
+# General questions that need no action on an order ("what's your refund policy?", "refund kitne din mein aata hai?").
+QUESTION = _words(
+    r"polic(?:y|ies)", r"how\s+many\s+days", r"how\s+long", r"how\s+much\s+time", r"kitne\s+din", r"kitna\s+time",
+    r"kitne\s+dino", r"kab\s+tak\s+(?:refund|paisa|paise)", r"rules?\s+(?:for|on|about)\s+(?:refunds?|returns?)",
+    r"how\s+do\s+(?:i|you|refunds?)", r"how\s+does\s+\w+\s+work", r"what\s+can\s+you\s+(?:do|help)",
+    r"can\s+i\s+(?:return|get\s+a\s+refund)", r"is\s+there\s+a\s+(?:refund|return)", r"refund\s+window",
+    r"return\s+window", r"terms",
+)
+
 GREETING = _words(r"hi+", r"hello+", r"hey+", r"namaste", r"namaskar", r"good\s+(?:morning|afternoon|evening)")
 THANKS = _words(r"thanks?", r"thank\s+you", r"thx", r"ty", r"dhanyavaad", r"dhanyawad", r"shukriya", r"ok(?:ay)?",
                 r"bye", r"great", r"cool", r"got\s+it", r"theek\s+hai", r"thik\s+hai")
@@ -160,11 +169,24 @@ class Signals:
     refund: bool = False
     track: bool = False
     other: bool = False
+    question: bool = False
     small_talk: bool = False
 
     @property
     def intent(self) -> str | None:
-        """The main thing the customer wants, if the rules can tell: "refund", "track", "other" or None."""
+        """The main thing the customer wants, if the rules can tell: "question", "refund", "track", "other" or None.
+
+        A general question only counts when no order id is named ("how long will BL-12345 take?" is about an order)
+        and it is not about a delivery ("how long will my order take?" needs the order id to answer).
+        """
+        if self.question and not self.order_ids and not self.track:
+            return "question"
+        return self.action
+
+    @property
+    def action(self) -> str | None:
+        """What the customer wants done to an order: "refund", "track", "other" or None (ignores general questions).
+        Used for earlier messages: "how do refunds work?" then "ok, BL-12345" means a refund."""
         if self.refund:
             return "refund"
         if self.track:
@@ -181,5 +203,5 @@ def read(text: str) -> Signals:
         order_ids=find_order_ids(text), amount=find_amount(text), fraction=names_a_fraction(text),
         injection=bool(INJECTION.search(text)), angry=bool(ANGRY.search(text)), human=bool(HUMAN.search(text)),
         refund=bool(REFUND.search(text)), track=bool(TRACK.search(text)), other=bool(OTHER_REQUEST.search(text)),
-        small_talk=bool(GREETING.search(text) or THANKS.search(text)),
+        question=bool(QUESTION.search(text)), small_talk=bool(GREETING.search(text) or THANKS.search(text)),
     )

@@ -95,6 +95,8 @@ def main():
         customer = st.selectbox("Signed-in customer", customers)
         mode = st.radio("Manager decision on refunds", ["Ask me each time", "Always approve", "Always reject"])
         st.caption(f"Model: {model.describe()}")
+        st.caption("Replies: " + (f"LLM-written ({model.describe()}), checked before sending"
+                                  if model.available() else "fixed templates"))
         st.caption(f"Policy: today {policy['today']}, refund window {policy['refund_days']} days, "
                    f"manager limit ₹{policy['manager_limit']:,}")
         if st.button("New conversation", use_container_width=True):

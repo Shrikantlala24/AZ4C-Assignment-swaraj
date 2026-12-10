@@ -55,5 +55,15 @@ def refund_rejected(order_id: str, amount: float, currency: str) -> str:
             "so no money has been moved. If you'd like, reply and I can connect you with a person.")
 
 
-NOT_FOUND = "I couldn't find an order with the id {oid}."
+REFUND_TIME = "5-7 working days"
+
+
+def policy_answer(policy: dict) -> str:
+    return (f"You can ask for a refund on a delivered order within {policy['refund_days']} days of delivery. "
+            "Large or unusual refunds are reviewed by our team. Once a refund is approved, it usually reaches your "
+            f"account in {REFUND_TIME}. To track an order or ask for a refund, just send me the order id "
+            "(like BL-12345).")
+
+
+NOT_FOUND ="I couldn't find an order with the id {oid}."
 NOT_YOURS = "I can't share details of or make changes to that order from your account."

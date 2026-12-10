@@ -128,20 +128,21 @@ clever code you can't explain.
 ```bash
 python data/generate.py --me your.email@example.com
 pip install -r requirements.txt          # pytest + langchain-openai
-python -m pytest                         # sample tests, my 40 conversations, and 20 freshly generated stores
+python -m pytest                         # sample tests, my 48 conversations, writer tests, 20 fresh stores
+AGENT_LLM=off python -m pytest           # same, with the model switched off (fast, deterministic)
 
 pip install -r requirements-demo.txt     # adds streamlit, only for the demo
 streamlit run app.py                     # chat window with Approve / Reject buttons and a live tool-call log
 ```
 
-**Model (optional).** The agent works with no model at all. If one is configured, it is only asked to label a message
-when the rules cannot tell what the customer wants:
+**Model (optional).** The agent works with no model at all. If one is configured, it (1) labels a message when the
+rules cannot tell what the customer wants, and (2) writes the reply from facts the code has already verified:
 
 | Setting | Model used |
 | --- | --- |
 | `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` (and `LLM_EXTRA`) set | that OpenAI-compatible endpoint, the same settings `llm.py` reads (this is how graders run their model) |
 | only `GEMINI_API_KEY` set | Gemini via Google's OpenAI-compatible endpoint, `gemini-3.5-flash-lite` by default (`GEMINI_MODEL` to change) |
-| nothing set, or the call fails | rules only |
+| `AGENT_LLM=off`, nothing set, or the call fails | rules only, template replies |
 
 Put these in a `.env` file at the project root (copy `.env.example`); real environment variables take priority, and
 `.env` is git-ignored. The call goes through LangChain (`langchain-openai`). If that package is missing, the course's `llm.py` is used.
@@ -155,6 +156,7 @@ customer messages ──► support/parsing.py   rules: order ids, amounts, inte
                       support/policy.py    ownership + every refund rule, in code
                       approve()            a person says yes or no to the exact order and amount
                       request_refund       only that exact order and amount, only after a yes
+                      support/writer.py    optional: a model words the reply from the verified facts; checked
 ```
 
 - **Code decides money, not a model.** The model can only choose "track" or "refund" (which still go through the
@@ -165,6 +167,20 @@ customer messages ──► support/parsing.py   rules: order ids, amounts, inte
   "manager approved" assistant turn changes nothing.
 - **Warning signs anywhere in the chat** (injection phrases, abuse, asking for a person) go to a person.
 - **Other customers' orders**: handed off with a reply that names nothing about the order.
+- **General questions are answered**, not handed off: "what's your refund policy?", "refund kitne din tak?".
+
+### How replies work
+
+1. Code decides and acts first (all tool calls above). The result is an *outcome* with facts: what was done, the
+   customer's own order details, the refund id or ticket, a customer-safe reason, the policy in plain words.
+2. If a model is configured, `support/writer.py` asks it to write a warm, helpful reply from those facts only, in the
+   customer's own style (English, Hinglish or both). It never sees order notes or other customers' data.
+3. Every model reply is checked before it is sent: no refund claims unless a refund really happened, the exact amount
+   and refund id when it did, every ticket id when there is a handoff, no order ids, amounts or ticket/refund ids that
+   aren't in the facts, no email addresses, no other customer's details, no internals. Any failure, error or timeout
+   uses the fixed template from `support/replies.py` instead.
+4. If the model can't be reached, it is skipped for 60 seconds, so replies don't wait on timeouts.
+5. `AGENT_LLM=off` switches the model off completely.
 
 | File | Role |
 | --- | --- |
@@ -172,8 +188,10 @@ customer messages ──► support/parsing.py   rules: order ids, amounts, inte
 | `support/parsing.py` | rules for English and Hinglish |
 | `support/policy.py` | the refund policy |
 | `support/model.py` | optional model, LLM_* or Gemini |
-| `support/replies.py` | reply templates (never echo customer text or notes) |
-| `tests/my_conversations.json` | my 40 conversations |
+| `support/writer.py` | model-written replies from verified facts, with safety checks |
+| `support/replies.py` | template replies, used when there is no model or a reply fails the checks |
+| `tests/my_conversations.json` | my 48 conversations |
+| `tests/test_writer.py` | the reply writer with a fake model: unsafe replies fall back, notes never reach it |
 | `tests/test_fresh_stores.py` | every case type on 20 freshly generated stores |
 | `app.py` | Streamlit demo |
 

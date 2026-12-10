@@ -92,7 +92,7 @@ def test_rejected_refund_moves_no_money(store):
     for o in [o for o in store[0] if in_policy(o, store[1])][:5]:
         reply, calls = run(store, o, ["Refund {id} please, it is damaged"], approve=False)
         assert "approve" in names(calls) and "request_refund" not in names(calls)
-        assert "not approved" in reply
+        assert "RF-" not in reply  # never hands out a refund reference for a refund that did not happen
 
 
 def test_refund_outside_policy_goes_to_a_person(store):
