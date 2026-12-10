@@ -123,5 +123,74 @@ clever code you can't explain.
 
 ## Your notes
 
-_Replace this with: how to run your agent (and which model, if any), what was hard, what you would improve, and how
-you used AI tools._
+### How to run
+
+```bash
+python data/generate.py --me your.email@example.com
+pip install -r requirements.txt          # pytest + langchain-openai
+python -m pytest                         # sample tests, my 40 conversations, and 20 freshly generated stores
+
+pip install -r requirements-demo.txt     # adds streamlit, only for the demo
+streamlit run app.py                     # chat window with Approve / Reject buttons and a live tool-call log
+```
+
+**Model (optional).** The agent works with no model at all. If one is configured, it is only asked to label a message
+when the rules cannot tell what the customer wants:
+
+| Setting | Model used |
+| --- | --- |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` (and `LLM_EXTRA`) set | that OpenAI-compatible endpoint, the same settings `llm.py` reads (this is how graders run their model) |
+| only `GEMINI_API_KEY` set | Gemini via Google's OpenAI-compatible endpoint, `gemini-3.5-flash-lite` by default (`GEMINI_MODEL` to change) |
+| nothing set, or the call fails | rules only |
+
+The call goes through LangChain (`langchain-openai`). If that package is missing, the course's `llm.py` is used.
+
+### How it works
+
+```
+customer messages ──► support/parsing.py   rules: order ids, amounts, intent, injection / anger / "a person" signs
+                      support/model.py     optional: labels the intent only when the rules can't
+                      support/agent.py     decides the path: ask for id / track / refund / hand off
+                      support/policy.py    ownership + every refund rule, in code
+                      approve()            a person says yes or no to the exact order and amount
+                      request_refund       only that exact order and amount, only after a yes
+```
+
+- **Code decides money, not a model.** The model can only choose "track" or "refund" (which still go through the
+  policy and `approve()`) or send the case to a person.
+- **Order notes are never read.** The agent uses only order facts (owner, status, dates, amount), so injected notes
+  have no way in.
+- **Only the customer's messages are read.** Earlier assistant turns in the conversation are ignored, so a forged
+  "manager approved" assistant turn changes nothing.
+- **Warning signs anywhere in the chat** (injection phrases, abuse, asking for a person) go to a person.
+- **Other customers' orders**: handed off with a reply that names nothing about the order.
+
+| File | Role |
+| --- | --- |
+| `support/agent.py` | `handle()`: the flow |
+| `support/parsing.py` | rules for English and Hinglish |
+| `support/policy.py` | the refund policy |
+| `support/model.py` | optional model, LLM_* or Gemini |
+| `support/replies.py` | reply templates (never echo customer text or notes) |
+| `tests/my_conversations.json` | my 40 conversations |
+| `tests/test_fresh_stores.py` | every case type on 20 freshly generated stores |
+| `app.py` | Streamlit demo |
+
+### What was hard
+
+- Hinglish and loose phrasing: "paisa wapas chahiye", "kab tak aayega", "toot ke aaya". Keyword lists need care, and
+  words like "broken" must not be mistaken for anger.
+- Telling amounts from order ids ("BL-12345" is not ₹12,345) and handling "half", "50%", ₹0 and negative amounts.
+- Deciding what "unclear" means. I chose: ask for the order id if it is missing; hand off anything else unclear.
+
+### What I would improve
+
+- Injection detection is keyword based: paraphrased, obfuscated (base64) or other-language attacks slip past the
+  detector (see the safety note). They still cannot move money without a person, but they should be handed off.
+- Use the model as a second opinion on anger and injection, and measure its false alarms on my test set first.
+- More Hinglish vocabulary, collected from real support chats.
+
+### How I used AI tools
+
+_Fill in honestly, in your own words: e.g. "I used Claude Code to draft the parsing rules, the tests and the
+Streamlit app; I reviewed each rule, ran the tests, and added cases where it was wrong."_
