@@ -6,7 +6,8 @@ demo at the same time. Written so an AI coding agent can follow it literally.
 ## Rules for an agent following this file
 
 - Don't change project code. Only create `.venv/`, `.env` and the generated files in `data/`.
-- Never print, log or commit the API key or `.env`. Never commit `data/orders.json` or `data/policy.json`.
+- Never print, log or commit the API key or `.env`. Don't regenerate or edit `data/orders.json` / `data/policy.json`
+  unless asked: the development store is already in the repo.
 - Don't commit or push unless the person you work for asks you to.
 - If a step fails, show the exact error, try the fix listed under **Troubleshooting**, and stop if it still fails.
 
@@ -47,7 +48,9 @@ Check that `<py> -m pip show langchain-openai` says version 1.x. Version 0.3.x c
 
 ## 3. Rebuild "My store" (the store data)
 
-The store files are git-ignored, but the generator is deterministic: the same email always gives byte-identical data.
+**The development store is already in the repo** (`data/orders.json`, `data/policy.json`), so after `git clone` /
+`git pull` "My store" works as is: skip this step. If the files are missing, rebuild them: the generator is
+deterministic, so the same email always gives byte-identical data.
 
 | You want | Run |
 | --- | --- |
