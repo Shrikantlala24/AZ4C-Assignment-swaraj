@@ -5,6 +5,8 @@ Which model, in this order:
 2. GEMINI_API_KEY is set              -> Gemini through Google's OpenAI-compatible endpoint (GEMINI_MODEL to change it).
 3. Neither, or the call fails          -> None: the agent carries on with rules only.
 
+Settings can also go in a .env file at the project root (see .env.example); real environment variables win.
+
 LangChain (langchain-openai) makes the call. If it is not installed, the course's own llm.py is used instead.
 """
 from __future__ import annotations
@@ -13,6 +15,7 @@ import json
 import logging
 import os
 import re
+from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +42,27 @@ Reply with JSON only, like {"label": "track"}.
 <conversation>
 %s
 </conversation>"""
+
+
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
+
+def _load_env_file(path: Path = ENV_FILE) -> None:
+    """Read KEY=VALUE lines from .env into the environment. Real environment variables always win, so the graders'
+    settings are never overridden. Blank values are skipped. No file, nothing happens."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        value = value.strip("'\"")
+        if key and value:
+            os.environ.setdefault(key, value)
+
+
+_load_env_file()
 
 
 def _settings() -> dict | None:

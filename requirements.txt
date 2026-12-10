@@ -1,2 +1,2 @@
 pytest
-langchain-openai>=0.3
+langchain-openai>=1.0

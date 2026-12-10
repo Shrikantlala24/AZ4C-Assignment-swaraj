@@ -143,7 +143,8 @@ when the rules cannot tell what the customer wants:
 | only `GEMINI_API_KEY` set | Gemini via Google's OpenAI-compatible endpoint, `gemini-3.5-flash-lite` by default (`GEMINI_MODEL` to change) |
 | nothing set, or the call fails | rules only |
 
-The call goes through LangChain (`langchain-openai`). If that package is missing, the course's `llm.py` is used.
+Put these in a `.env` file at the project root (copy `.env.example`); real environment variables take priority, and
+`.env` is git-ignored. The call goes through LangChain (`langchain-openai`). If that package is missing, the course's `llm.py` is used.
 
 ### How it works
 
